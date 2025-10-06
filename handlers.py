@@ -1,4 +1,4 @@
-from telegram import Update
+from telegram import Update, InlineKeyboardMarkup, InlineKeyboardButton
 from telegram.ext import ContextTypes
 from settings import (
     TELEGRAM_SUPPORT_CHAT_ID,
@@ -11,8 +11,22 @@ import logging
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Send a welcome message when the command /start is issued."""
+    welcome_text = (
+        "👋 Вітаємо! Ви звернулися до служби підтримки BlackSea. \n"
+        "Я допоможу вам розібратись із платформою, продажами або оплатами. \n\n"
+        "Щоб почати, виберіть, що вас цікавить 👇  \n\n"
+        "Або просто напишіть своє запитання у чаті 💬"
+    )
+    keyboard = [
+        [InlineKeyboardButton("1️⃣ Проблема з оплатою", callback_data="payment_issue")],
+        [InlineKeyboardButton("2️⃣ Не можу увійти в акаунт", callback_data="login_issue")],
+        [InlineKeyboardButton("3️⃣ Хочу дізнатися про умови продажу", callback_data="sales_info")],
+        [InlineKeyboardButton("4️⃣ Інше питання", callback_data="other_issue")],
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
     await update.message.reply_text(
-        f"{WELCOME_MESSAGE} {update.effective_user.first_name}"
+        welcome_text,
+        reply_markup=reply_markup
     )
 
 
@@ -30,14 +44,14 @@ async def forward_to_group(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # Store the user_id in the conversation context
         context.bot_data[str(forwarded_msg.message_id)] = update.effective_user.id
         await update.message.reply_text(
-            "Your message has been forwarded. We'll get back to you soon!"
+            "Ваше повідомлення надіслано. Ми зв'яжемося з вами найближчим часом!"
         )
         logging.info(
             f"Forwarded message ID: {forwarded_msg.message_id} from user ID: {update.effective_user.id}"
         )
     else:
         await update.message.reply_text(
-            "Sorry, there was an error forwarding your message. Please try again later."
+            "На жаль, сталася помилка при відправці повідомлення. Будь ласка, спробуйте пізніше."
         )
 
 
@@ -56,20 +70,36 @@ async def forward_to_user(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     chat_id=user_id, text=update.message.text
                 )
                 await update.message.reply_text(
-                    "Message sent to the user successfully."
+                    "Ваше повідомлення успішно надіслано користувачу."
                 )
                 # Clean up the stored user_id
                 del context.bot_data[original_message_id]
             except Exception as e:
                 logging.error(f"Error sending message to user: {str(e)}")
                 await update.message.reply_text(
-                    f"Error sending message to user: {str(e)}"
+                    "На жаль, сталася помилка при відправці повідомлення користувачу. Будь ласка, спробуйте пізніше."
                 )
         else:
             logging.warning("Could not find the user to reply to.")
-            await update.message.reply_text("Could not find the user to reply to.")
+            await update.message.reply_text(
+                "На жаль, не вдалося знайти користувача, якому потрібно відповісти. Будь ласка, спробуйте пізніше."
+            )
     else:
         logging.warning("This message is not a reply to a forwarded message.")
         await update.message.reply_text(
-            "This message is not a reply to a forwarded message."
+            "Це повідомлення не є відповіддю на надіслане повідомлення. Будь ласка, спробуйте пізніше."
         )
+
+
+async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    if query.data == "payment_issue":
+        await query.edit_message_text(text="Вы обрали 'Проблема с оплатой'. Будь ласка, опишіть вашу проблему детальніше.")
+    elif query.data == "login_issue":
+        await query.edit_message_text(text="Вы обрали 'Не можу увійти в аккаунт'. Будь ласка, опишіть, що саме відбувається коли ви намагаєтесь увійти.")
+    elif query.data == "sales_info":
+        await query.edit_message_text(text="Вы обрали 'Хочу дізнатись про умови продажу'. Яка інформація вас цікавить?")
+    elif query.data == "other_issue":
+        await query.edit_message_text(text="Вы обрали 'Інше питання'. Будь ласка, напишіть своє запитання.")

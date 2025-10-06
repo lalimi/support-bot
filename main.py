@@ -2,8 +2,8 @@ import asyncio
 import logging
 import signal
 from telegram import Update
-from telegram.ext import Application, CommandHandler, MessageHandler, filters
-from handlers import start, forward_to_group, forward_to_user
+from telegram.ext import Application, CommandHandler, MessageHandler, filters, CallbackQueryHandler
+from handlers import start, forward_to_group, forward_to_user, button_callback_handler
 from settings import TELEGRAM_TOKEN, TELEGRAM_SUPPORT_CHAT_ID, PERSONAL_ACCOUNT_CHAT_ID
 
 # Configure logging
@@ -19,6 +19,7 @@ async def main():
 
     # Register handlers
     application.add_handler(CommandHandler("start", start))
+    application.add_handler(CallbackQueryHandler(button_callback_handler))
     application.add_handler(
         MessageHandler(
             filters.TEXT
@@ -38,7 +39,7 @@ async def main():
         )
     )
 
-    logging.info("Handlers registered.")
+    logging.info("Куратори зареєстровані.")
 
     # Set up signal handlers
     loop = asyncio.get_running_loop()
@@ -50,7 +51,7 @@ async def main():
     await application.start()
     await application.updater.start_polling(allowed_updates=Update.ALL_TYPES)
 
-    logging.info("Bot started. Press Ctrl+C to stop.")
+    logging.info("Бот запущено. Натисніть Ctrl+C, щоб зупинити.")
 
     # Wait until the stop event is set
     await stop_event.wait()
@@ -62,7 +63,7 @@ async def main():
 
 async def shutdown(application: Application):
     """Gracefully shut down the application."""
-    logging.info("Received stop signal, shutting down...")
+    logging.info("Отримано сигнал зупинки, зупиняю роботу...")
     stop_event.set()
 
 
